@@ -409,7 +409,7 @@ body{
   <span class="menuDesc">求職者情報の共有・管理</span>
 </button>
 
-<button class="btn blue" onclick="goHaken()">
+<button class="btn blue haken" onclick="goHaken()">
   <span class="menuTitle">派遣管理書類</span>
   <span class="menuDesc">派遣関連書類の管理</span>
 </button>
@@ -1521,31 +1521,18 @@ renderUserName();
   startIdleTimer();
 });
 
+  // r35（2026-11-27 ③）：派遣管理は、ログイン情報を引き継いで開く（1回だけ使える引換番号 ticket。moveWithTicket）。
+  //   派遣管理の画面の入口（HrAuth.js hrAuthPage_）が ticket をログイン用GASで引き換えて確かめる。
+  //   以前は名前だけを付けて開いていた（派遣管理がログインを確かめると開けないため）。
+  const HAKEN_URL =
+    "https://script.google.com/macros/s/AKfycbwDB-fz8gV5BvpLDZPms-Cus5X4dJ26clyLWkeHGRMA7KnMReTjNQOBBTROnSdtmYr5/exec?page=haken";
   function goHaken(){
-
-  const params = new URLSearchParams(location.search);
-
-  let name = params.get('name') || '';
-
-  if(!name){
-    const box = document.getElementById('userBox');
-    if(box){
-      name = box.textContent
-        .replace('さんでログイン中','')
-        .replace('でログイン中','')
-        .trim();
+    if(!empName || !loginToken){
+      linkageClearStoredLogin(); window.location.replace(LOGIN_URL);
+      return;
     }
+    moveWithTicket(HAKEN_URL);
   }
-
-  if(!name){
-    alert('ログイン名が取得できません。');
-    return;
-  }
-
-  location.href =
-    'https://script.google.com/macros/s/AKfycbwDB-fz8gV5BvpLDZPms-Cus5X4dJ26clyLWkeHGRMA7KnMReTjNQOBBTROnSdtmYr5/exec?page=haken&name='
-    + encodeURIComponent(name);
-}
 </script>
 
 </body>
