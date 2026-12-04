@@ -645,12 +645,22 @@ async function moveWithTicket(url){
 
 function goAlcohol(){ move(ALCOHOL_URL); } // r29l：3つのアプリを更新するまでは今までどおり（更新後に moveWithTicket へ切替）
 function goForm(){ move(FORM_URL); }
+// 認証統一（2026-12-04）：社宅・物件管理と写真管理も、派遣管理（goHaken）と同じく1回だけ使える引換番号（ticket）で開く。
+//   社宅・備品の GAS の入口（ShatakuAuth.js shAuthPage_）が ticket をログイン用GASで引き換えて確かめる（URLにトークンを載せない）。
 function goProperty(){
-  location.href = appendName(SHATAKU_URL);
+  if(!empName || !loginToken){
+    linkageClearStoredLogin(); window.location.replace(LOGIN_URL);
+    return;
+  }
+  moveWithTicket(SHATAKU_URL);
 }
 function goPropertyPhoto(){
+  if(!empName || !loginToken){
+    linkageClearStoredLogin(); window.location.replace(LOGIN_URL);
+    return;
+  }
   const url = SHATAKU_URL.replace('page=property', 'page=shataku');
-  location.href = appendName(url);
+  moveWithTicket(url);
 }
 function goChat(){ move(CHAT_URL); }
 function goCar(){ move(CAR_URL); } // r29l：3つのアプリを更新するまでは今までどおり
