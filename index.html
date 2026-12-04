@@ -373,6 +373,8 @@ body{
 </div>
 
 <div class="nameBox" id="userBox">ログイン中</div>
+<!-- r39（U1）：ログアウト（サーバー側のログインを消し、各業務アプリの画面も使えなくする） -->
+<div style="text-align:right;margin:-4px 0 10px;"><button type="button" id="linkageLogoutBtn" onclick="linkageLogout_(false)" style="border:1px solid #cbd5e1;background:#fff;color:#1e3a5f;border-radius:10px;padding:8px 16px;font-size:14px;font-weight:700;cursor:pointer;">ログアウト</button></div>
 
 <button class="btn alcohol" onclick="goAlcohol()">
   <span class="menuTitle">アルコールチェック</span>
@@ -539,15 +541,24 @@ function linkageClearStoredLogin() {
   try { sessionStorage.removeItem(LINKAGE_LOGIN_STORE); } catch (e) {}
 }
 const linkageStored = linkageReadStoredLogin();
-const linkageUrlToken = (params.get("token") || "").trim();
+// r39（U6）：URL の ?token=（ログインのトークン）は受け付けない。移行の間（ログイン用GASの更新前）だけ true にした版を使う
+const LINKAGE_ACCEPT_URL_TOKEN = false;
+const linkageUrlToken = LINKAGE_ACCEPT_URL_TOKEN ? (params.get("token") || "").trim() : "";
+if (!LINKAGE_ACCEPT_URL_TOKEN && params.get("token")) {
+  try { const cp = new URLSearchParams(window.location.search); cp.delete("token"); cp.delete("name"); const rest = cp.toString(); history.replaceState(null, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash); } catch (e) {}
+}
 
-const empName =
+let empName =
   linkageUrlToken
     ? (params.get("name") || "").trim()
     : ((params.get("name") || "").trim() || String(linkageStored.name || ""));
 
-const loginToken =
+let loginToken =
   linkageUrlToken || String(linkageStored.token || "");
+// r39（U6）：ログイン画面からは、トークンではなくメニュー用の1回だけの引換番号（?ticket=）で受け取る
+if (params.get("ticket")) { try { history.replaceState(null, "", window.location.pathname); } catch (e) {} } // r39c：古い形の番号は使わずに消す
+// r39（U1）：業務アプリでログアウトした後に戻ってきたとき（?logout=1）は、このタブのログイン情報を消す
+const linkageLoggedOutParam = params.get("logout") === "1";
 
 if (linkageUrlToken) {
   try { sessionStorage.setItem(LINKAGE_LOGIN_STORE, JSON.stringify({ name: empName, token: linkageUrlToken })); } catch (e) {}
@@ -610,31 +621,78 @@ function appendName(url){
   return result;
 }
 
-function move(url){
-  const target = appendName(url);
-  if(target){
-    location.href = target;
+// r39（U6）：コードを更新していないシステムには、本来のトークンではなく「確認専用の子トークン」を渡す
+//   （子トークンは本人の確認だけができ、派遣管理・管理画面などの引換番号は出せない。ログアウトすると使えなくなる）。
+let linkageMoving = false;
+async function move(url, app){
+  if(!empName || !loginToken){
+    linkageClearStoredLogin(); window.location.replace(LINKAGE_LOGIN_PAGE);
+    return;
+  }
+  // 移行用の版（ログイン用GASの更新前）は、今までどおり本来のトークンを付けて開く
+  if (LINKAGE_ACCEPT_URL_TOKEN) { const target = appendName(url); if (target) location.href = target; return; }
+  if (linkageMoving) return;
+  linkageMoving = true;
+  try {
+    const result = await linkageFetchJsonRetry(function(){
+      return LOGIN_URL + "?action=subtoken&token=" + encodeURIComponent(loginToken) + "&app=" + encodeURIComponent(app || "") + "&t=" + Date.now();
+    }, 15000, [1000]);
+    if (result && result.success && result.token) {
+      const base = String(url || "").trim();
+      if (!base) { alert("URLが設定されていません。"); return; }
+      location.href = base + (base.includes("?") ? "&" : "?") + "name=" + encodeURIComponent(empName) + "&token=" + encodeURIComponent(result.token);
+      return;
+    }
+    linkageClearStoredLogin();
+    window.location.replace(LINKAGE_LOGIN_PAGE);
+  } catch (e) {
+    console.log("確認用トークンの取得エラー:", e);
+    alert("通信エラーのため開けませんでした。通信状態を確認して、もう一度押してください。");
+  } finally {
+    linkageMoving = false;
   }
 }
 
 /* ===== 各メニュー ===== */
 // r29l：前借管理・アルコールチェック・車両管理は、トークンの代わりに「1回だけ使える引換番号」で開く（URLにトークンを残さない）
 let linkageOpening = false;
-async function moveWithTicket(url){
+// r39c（B）：開くたびに、このブラウザの中で秘密 S（32バイトの乱数）を作り、その SHA-256 を付けて引換番号を出させる。
+//   番号と S は URL ではなく POST の本文で送る（URL・履歴・画面に出さない）。アプリは S が合うときだけ引き換える。
+function linkageRandomHex_(n){
+  const b = new Uint8Array(n); crypto.getRandomValues(b);
+  return Array.from(b).map(function(x){ return x.toString(16).padStart(2, "0"); }).join("");
+}
+async function linkageSha256Hex_(text){
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(d)).map(function(x){ return x.toString(16).padStart(2, "0"); }).join("");
+}
+function linkagePostTo_(url, fields){
+  const q = url.indexOf("?");
+  const f = document.createElement("form");
+  f.method = "POST"; f.action = q >= 0 ? url.slice(0, q) : url; f.target = "_self"; f.style.display = "none";
+  const add = function(n, v){ const i = document.createElement("input"); i.type = "hidden"; i.name = n; i.value = v; f.appendChild(i); };
+  if (q >= 0) new URLSearchParams(url.slice(q + 1)).forEach(function(v, k){ if (!/^(ticket|proof|token|nt|ls|linkage_nav|name)$/.test(k)) add(k, v); });
+  Object.keys(fields).forEach(function(k){ add(k, fields[k]); });
+  document.body.appendChild(f);
+  f.submit();
+}
+async function moveWithTicket(url, app){
   if (linkageOpening) return;
   linkageOpening = true;
   try {
+    let proof = "", bind = "";
+    try { proof = linkageRandomHex_(32); bind = await linkageSha256Hex_(proof); }
+    catch (e) { alert("このブラウザでは開けません（安全な通信の機能が使えません）。ブラウザを最新にしてください。"); return; }
     const result = await linkageFetchJsonRetry(function(){
-      return LOGIN_URL + "?action=ticket&token=" + encodeURIComponent(loginToken) + "&t=" + Date.now();
+      return LOGIN_URL + "?action=ticket&token=" + encodeURIComponent(loginToken) + "&app=" + encodeURIComponent(app || "") + "&bind=" + bind + "&t=" + Date.now();
     }, 15000, [1000]);
     if (result && result.success && result.ticket) {
-      location.href = url + (url.indexOf("?") >= 0 ? "&" : "?") +
-        "name=" + encodeURIComponent(empName) + "&ticket=" + encodeURIComponent(result.ticket);
+      linkagePostTo_(url, { ticket: result.ticket, proof: proof, linkage_nav: "1" });
       return;
     }
     // ログインの有効時間切れ・利用停止など：ログインし直す
     linkageClearStoredLogin();
-    window.location.replace(LOGIN_URL);
+    window.location.replace(LINKAGE_LOGIN_PAGE);
   } catch (e) {
     console.log("引換番号の取得エラー:", e);
     alert("通信エラーのため開けませんでした。通信状態を確認して、もう一度押してください。");
@@ -643,8 +701,12 @@ async function moveWithTicket(url){
   }
 }
 
-function goAlcohol(){ move(ALCOHOL_URL); } // r29l：3つのアプリを更新するまでは今までどおり（更新後に moveWithTicket へ切替）
-// r39f（2026-12-05）：応募フォームは URL の name（担当者名）で担当者を決める。担当者名だけを付け、ログインのトークンは付けない（本人確認ではない）
+// r39（U6）：アルコール登録・前借・管理画面・履歴書も、利用先を結び付けた1回だけの引換番号で開く（URL にトークンを載せない）
+function linkageNeedLogin_(){ if(!empName || !loginToken){ linkageClearStoredLogin(); window.location.replace(LINKAGE_LOGIN_PAGE); return true; } return false; }
+function goAlcohol(){ if(linkageNeedLogin_()) return; moveWithTicket(ALCOHOL_URL, "alcohol"); }
+// r39b（③）：応募フォームは外部の応募者が使う公開の画面。社内のログイン情報（社員名・トークン・子トークン）を一切渡さない
+// r39f（2026-12-05）：応募フォームは、URL の name（担当者名）で担当者を決める作り（名前が無いと送信できない）。
+//   担当者名だけを付け、ログインのトークン・子トークン・番号は付けない。担当者名は本人確認ではない（応募フォームはログインを使わない）。
 function linkageFormUrl_(){
   const url = String(FORM_URL || "").trim();
   if(!url) return "";
@@ -660,22 +722,25 @@ function goForm(){
 //   社宅・備品の GAS の入口（ShatakuAuth.js shAuthPage_）が ticket をログイン用GASで引き換えて確かめる（URLにトークンを載せない）。
 function goProperty(){
   if(!empName || !loginToken){
-    linkageClearStoredLogin(); window.location.replace(LOGIN_URL);
+    linkageClearStoredLogin(); window.location.replace(LINKAGE_LOGIN_PAGE);
     return;
   }
-  moveWithTicket(SHATAKU_URL);
+  moveWithTicket(SHATAKU_URL, "shataku");
 }
-// r39f（2026-12-05 社長の決定 A）：「写真管理」は、6/26〜9/18 と同じく物件写真 GAS の「物件写真管理」（PROPERTY_URL）で開く。
-//   開き方は今の「検索」（goPropertyViewer）と同じ。9/23 から社宅備品の page=shataku（社宅名簿）が開いていた誤りを直す。
-function goPropertyPhoto(){ move(PROPERTY_URL); }
-function goChat(){ move(CHAT_URL); }
-function goCar(){ move(CAR_URL); } // r29l：3つのアプリを更新するまでは今までどおり
-function goUse(){ move(USE_URL); }
-function goSchedule(){ move(SCHEDULE_URL); }
-function goJob(){ move(JOB_URL); }
-function goResume(){ move(RESUME_URL); }
-function goPropertyViewer(){ move(VIEWER_URL); }
-function goAdvance(){ move(ADVANCE_URL); } // r29l：3つのアプリを更新するまでは今までどおり
+// r39f（2026-12-05 社長の決定）：「写真管理」は、9/23 までと同じく物件写真 GAS の「物件写真管理」（PROPERTY_URL）で開く。
+//   （9/23 から社宅備品の page=shataku＝社宅名簿 が開いていた誤りを直す。物件写真 GAS は G列 property でこの画面を開ける）
+function goPropertyPhoto(){
+  if(linkageNeedLogin_()) return;
+  moveWithTicket(PROPERTY_URL, "photo");
+}
+function goChat(){ if(linkageNeedLogin_()) return; moveWithTicket(CHAT_URL, "chat"); }
+function goCar(){ if(linkageNeedLogin_()) return; moveWithTicket(CAR_URL, "car"); } // r29l：3つのアプリを更新するまでは今までどおり
+function goUse(){ if(linkageNeedLogin_()) return; moveWithTicket(USE_URL, "car_use"); }
+function goSchedule(){ move(SCHEDULE_URL, "schedule"); }
+function goJob(){ if(linkageNeedLogin_()) return; moveWithTicket(JOB_URL, "job"); }
+function goResume(){ if(linkageNeedLogin_()) return; moveWithTicket(RESUME_URL, "haken"); }
+function goPropertyViewer(){ if(linkageNeedLogin_()) return; moveWithTicket(VIEWER_URL, "photo"); }
+function goAdvance(){ if(linkageNeedLogin_()) return; moveWithTicket(ADVANCE_URL, "advance"); }
   
 function goHome(){
   window.location.replace(
@@ -684,11 +749,12 @@ function goHome(){
 }
   
 function goAdmin(){
-  move(ADMIN_URL);
+  if(linkageNeedLogin_()) return;
+  moveWithTicket(ADMIN_URL, "admin");
 }
 
 function copyForm(){
-  // r39f：応募者に送る URL には担当者名（name）だけを付ける。ログインのトークンは付けない
+  // r39f：応募者に送る URL には、担当者名（name）だけを付ける（応募フォームが担当者を決めるのに使う）。ログインのトークンは付けない
   const url = linkageFormUrl_();
   if(!url) return;
 
@@ -877,12 +943,7 @@ if(
       encodeURIComponent(empName);
   }
 
-  if(loginToken){
-    newUrl +=
-      (newUrl.includes("?") ? "&" : "?") +
-      "token=" +
-      encodeURIComponent(loginToken);
-  }
+  // r39（U6）：更新後の URL にはログインのトークンを付けない（同じタブのログインは sessionStorage で引き継ぐ）
 
   newUrl +=
     (newUrl.includes("?") ? "&" : "?") +
@@ -913,6 +974,8 @@ if(
 
 const LOGIN_URL =
   "https://script.google.com/macros/s/AKfycbzEt-U0hd9QuoPOdDmWxJWrYejnQdrBPkwpXfdaHIchde5uPS8RJ5c8f2mPpifZ_MxA/exec";
+// r39c（B）：ログインはこのメニューの画面（?setup=1）で行う。結果は、このブラウザが作った番号で、このブラウザだけが受け取る（URL を使わない）
+var LINKAGE_LOGIN_PAGE = "https://linkage9696.github.io/linkage/?setup=1";
 
 // ==============================
 // r29i：通信の時間切れと再試行（ログインの判定・暗証番号の確認はGAS側のまま変えない）
@@ -1187,15 +1250,10 @@ async function checkLoginResult(requestId, count) {
       result.token
     ) {
 
-      const menuUrl =
-        "https://linkage9696.github.io/linkage/" +
-        "?name=" +
-        encodeURIComponent(result.name) +
-        "&token=" +
-        encodeURIComponent(result.token);
-
+      // r39（U6）：トークンは URL に載せず、このタブの中（sessionStorage）だけに置いてメニューを開く
+      try { sessionStorage.setItem(LINKAGE_LOGIN_STORE, JSON.stringify({ name: result.name, token: result.token })); } catch (e) {}
       linkageLoginPolling = "";
-      window.location.replace(menuUrl);
+      window.location.replace("https://linkage9696.github.io/linkage/?t=" + Date.now());
       return;
     }
 
@@ -1426,7 +1484,7 @@ if(setupMode){
 
   // 名前またはトークンが無い場合
   if(!empName || !loginToken){
-    linkageClearStoredLogin(); window.location.replace(LOGIN_URL);
+    linkageClearStoredLogin(); window.location.replace(LINKAGE_LOGIN_PAGE);
     return false;
   }
 
@@ -1449,7 +1507,7 @@ if(setupMode){
       result.success !== true ||
       result.name !== empName
     ){
-      linkageClearStoredLogin(); window.location.replace(LOGIN_URL);
+      linkageClearStoredLogin(); window.location.replace(LINKAGE_LOGIN_PAGE);
       return false;
     }
 
@@ -1461,10 +1519,34 @@ if(setupMode){
     console.log("ログイン認証通信エラー:", e);
 
     // 通信できない場合もメニューを使用させない
-    linkageClearStoredLogin(); window.location.replace(LOGIN_URL);
+    linkageClearStoredLogin(); window.location.replace(LINKAGE_LOGIN_PAGE);
     return false;
   }
 }
+
+/* ===== r39（U1）ログアウト ===== */
+// サーバー側のログイン（トークン）を消す → ログイン用GASが各業務アプリへ失効を知らせる → このタブの情報を消してログイン画面へ。
+//   通信できなかったときも、このタブの情報は消す（サーバー側は最長30分で切れ、各アプリは30秒ごとの確認で断る）。
+let linkageLoggingOut = false;
+async function linkageLogout_(byIdle){
+  if (linkageLoggingOut) return;
+  linkageLoggingOut = true;
+  const tok = loginToken;
+  try { document.body.innerHTML = '<div style="padding:60px 20px;text-align:center;font-family:sans-serif;font-size:18px;">' + (byIdle ? '30分間操作が無かったため、' : '') + 'ログアウトしています…</div>'; } catch (e) {}
+  linkageClearStoredLogin();
+  empName = ""; loginToken = "";
+  if (tok) {
+    try { await linkageFetchJson(LOGIN_URL + "?action=logout&token=" + encodeURIComponent(tok) + "&t=" + Date.now(), 10000); } catch (e) { console.log("ログアウトの通信エラー:", e); }
+  }
+  window.location.replace(LINKAGE_LOGIN_PAGE);
+}
+// r39（U1）：ブラウザの「戻る」で表示が戻ったとき（bfcache）は、ログインを確かめ直す
+window.addEventListener("pageshow", function(ev){
+  if (ev.persisted) {
+    if (!linkageReadStoredLogin().token) { document.body.innerHTML = ""; window.location.replace(LINKAGE_LOGIN_PAGE); return; }
+    verifyMenuLogin();
+  }
+});
 
 /* ===== 無操作ログアウト ===== */
 
@@ -1482,8 +1564,7 @@ function resetIdleTimer(){
     const LOGIN_URL =
       "https://script.google.com/macros/s/AKfycbzEt-U0hd9QuoPOdDmWxJWrYejnQdrBPkwpXfdaHIchde5uPS8RJ5c8f2mPpifZ_MxA/exec";
 
-    linkageClearStoredLogin();
-    window.location.replace(LOGIN_URL);
+    linkageLogout_(true);
 
   }, IDLE_TIMEOUT);
 }
@@ -1509,6 +1590,14 @@ function startIdleTimer(){
 }
   
 window.addEventListener("load", async function(){
+
+  // r39（U1）：業務アプリでログアウトして戻ってきたときは、このタブのログイン情報を消してログイン画面へ
+  if (linkageLoggedOutParam) {
+    linkageClearStoredLogin();
+    window.location.replace(LINKAGE_LOGIN_PAGE);
+    return;
+  }
+  // r39c（B）：メニュー用の引換番号（?ticket=）は使わない（ログインはこのメニューの画面で行う）
 
   const loginResult = await verifyMenuLogin();
 
@@ -1543,10 +1632,10 @@ renderUserName();
     "https://script.google.com/macros/s/AKfycbwDB-fz8gV5BvpLDZPms-Cus5X4dJ26clyLWkeHGRMA7KnMReTjNQOBBTROnSdtmYr5/exec?page=haken";
   function goHaken(){
     if(!empName || !loginToken){
-      linkageClearStoredLogin(); window.location.replace(LOGIN_URL);
+      linkageClearStoredLogin(); window.location.replace(LINKAGE_LOGIN_PAGE);
       return;
     }
-    moveWithTicket(HAKEN_URL);
+    moveWithTicket(HAKEN_URL, "haken");
   }
 </script>
 
