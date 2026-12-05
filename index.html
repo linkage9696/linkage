@@ -199,6 +199,11 @@ body{
   content:"🔍";
   background:#e1f8fc;
 }
+/* r39i：物件写真管理（property と viewer の両方のキーを持つボタン）の印 */
+.btn.property.viewer::before{
+  content:"📷";
+  background:#e1f8fc;
+}
 
 .admin::before{
   content:"⚙️";
@@ -421,9 +426,10 @@ body{
   <span class="menuDesc">社宅・物件情報の管理</span>
 </button>
 
-<button class="btn property" onclick="goPropertyPhoto()">
-  <span class="menuTitle">写真管理</span>
-  <span class="menuDesc">写真データの管理</span>
+<!-- r39i（2026-12-05 社長の決定）：「写真管理」と「検索」を1つの「物件写真管理」にする（G列 property か viewer か ALL の人に出す） -->
+<button class="btn property viewer" onclick="goPropertyPhoto()">
+  <span class="menuTitle">物件写真管理</span>
+  <span class="menuDesc">写真の登録・閲覧</span>
 </button>
 
 <button class="btn advance" onclick="goAdvance()">
@@ -434,11 +440,6 @@ body{
 <button class="btn chat" onclick="goChat()">
   <span class="menuTitle">社内チャット</span>
   <span class="menuDesc">社内での連絡・共有</span>
-</button>
-
-<button class="btn viewer" onclick="goPropertyViewer()">
-  <span class="menuTitle">検索</span>
-  <span class="menuDesc">各種情報の検索</span>
 </button>
 
 <div id="adminArea" style="display:block;">
