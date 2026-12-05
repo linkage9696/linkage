@@ -1168,6 +1168,11 @@ async function linkageLoadEmployees() {
 // ログイン開始
 function startLoginCheck() {
 
+  // r39o（2026-12-05）：ログインを押すたびに、前の試行の確認の数・予約を片付ける
+  //   （同じ画面での再試行で、確認を1回もせずに時間切れの表示になる不具合を防ぐ）
+  linkageLoginCount = 0;
+  if (linkageLoginTimer) { clearTimeout(linkageLoginTimer); linkageLoginTimer = null; }
+
   // ログインボタンを押したらすぐ表示を変更
   const loginBtn =
     document.getElementById("setupLoginBtn");
