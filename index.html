@@ -228,6 +228,35 @@ body{
 }
 
 /* メニュー名 */
+/* r39n：工事中のボタン（グレー・押せない） */
+.btn.underConstruction,
+.btn.underConstruction:hover,
+.btn.underConstruction:active{
+  background:#f1f3f6;
+  color:#8a94a3;
+  cursor:not-allowed;
+  transform:none;
+  box-shadow:none;
+}
+.btn.underConstruction::before{
+  filter:grayscale(1);
+  opacity:.6;
+}
+.btn.underConstruction::after{
+  display:none;
+}
+.ucBadge{
+  display:inline-block;
+  margin-left:6px;
+  padding:2px 8px;
+  border-radius:999px;
+  background:#fff3cd;
+  color:#7a5b00;
+  font-size:12px;
+  font-weight:700;
+  vertical-align:middle;
+}
+
 .menuTitle{
   display:block;
   font-size:17px;
@@ -435,8 +464,9 @@ body{
   <span class="menuDesc">スケジュールの確認・管理</span>
 </button>
 
-<button class="btn job" onclick="goJob()">
-  <span class="menuTitle">求職者共有</span>
+<!-- r39n（2026-12-05）：求職者共有は一時的に工事中（押しても開かない）。名前・位置・権限（G列 job）・goJob と求職者リストの GAS・データはそのまま -->
+<button class="btn job underConstruction" type="button" disabled aria-disabled="true" title="工事中のため、今は使えません">
+  <span class="menuTitle">求職者共有 <span class="ucBadge">🚧 工事中</span></span>
   <span class="menuDesc">求職者情報の共有・管理</span>
 </button>
 
