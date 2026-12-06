@@ -1166,6 +1166,30 @@ async function linkageLoadEmployees() {
 }
 
 // ログイン開始
+// r41a（2026-12-06）端末制限・簡易版：ブラウザごとに推測できない乱数（32バイト）を作り、このブラウザに保存する。
+//   ログインのときに送り、ログイン用GAS が社長の承認したブラウザか照合する（サーバーは乱数の SHA-256 だけを使い、乱数は保存しない）。
+//   保存できないブラウザ（プライベートブラウズなど）は空を送る（端末の制限が有効なときはログインできない）。
+const LINKAGE_BROWSER_ID_KEY = "linkage_browser_id_v1";
+function linkageBrowserId_(){
+  try {
+    let id = localStorage.getItem(LINKAGE_BROWSER_ID_KEY) || "";
+    if (/^[0-9a-f]{64}$/.test(id)) return id;
+    const b = new Uint8Array(32); crypto.getRandomValues(b);
+    id = Array.from(b).map(function(x){ return x.toString(16).padStart(2, "0"); }).join("");
+    localStorage.setItem(LINKAGE_BROWSER_ID_KEY, id);
+    return localStorage.getItem(LINKAGE_BROWSER_ID_KEY) === id ? id : "";
+  } catch (e) { return ""; }
+}
+// 端末の種類（参考の表示だけ。判定には使わない）
+function linkageDeviceLabel_(){
+  const ua = String(navigator.userAgent || "");
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : "その他";
+  const br = /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "ブラウザ";
+  let app = "";
+  try { if (window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)) app = "・ホーム画面"; } catch (e) {}
+  return os + "・" + br + app;
+}
+
 function startLoginCheck() {
 
   // r39o（2026-12-05）：ログインを押すたびに、前の試行の確認の数・予約を片付ける
@@ -1216,6 +1240,12 @@ function startLoginCheck() {
 
   // GASへ渡す識別番号をセット
   requestInput.value = requestId;
+
+  // r41a：このブラウザの乱数（端末の登録の照合）と端末の種類（参考）をセット
+  try {
+    const bi = document.getElementById("loginBrowserId"); if (bi) bi.value = linkageBrowserId_();
+    const dl = document.getElementById("loginDeviceLabel"); if (dl) dl.value = linkageDeviceLabel_();
+  } catch (e) {}
 
   // ログイン結果の確認を開始
   // r29i：GASがログインの送信を受け付けた時点（見えない枠の読込完了）で、待たずにすぐ確認する
@@ -1456,6 +1486,10 @@ if(setupMode){
   id="loginRequestId"
   value=""
 >
+
+<!-- r41a（2026-12-06）：端末の登録の照合に使う、このブラウザの乱数（サーバーは SHA-256 だけを使う）と、端末の種類（参考） -->
+<input type="hidden" name="browserId" id="loginBrowserId" value="">
+<input type="hidden" name="deviceLabel" id="loginDeviceLabel" value="">
 
         <select
           id="setupEmployeeName"
