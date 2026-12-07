@@ -464,10 +464,10 @@ body{
   <span class="menuDesc">スケジュールの確認・管理</span>
 </button>
 
-<!-- r39n（2026-12-05）：求職者共有は一時的に工事中（押しても開かない）。名前・位置・権限（G列 job）・goJob と求職者リストの GAS・データはそのまま -->
-<button class="btn job underConstruction" type="button" disabled aria-disabled="true" title="工事中のため、今は使えません">
-  <span class="menuTitle">求職者共有 <span class="ucBadge">🚧 工事中</span></span>
-  <span class="menuDesc">求職者情報の共有・管理</span>
+<!-- r40（公開）：求職者管理。全社員に表示（G列の job は見ない＝R3）。開くとログインの引換番号で求職者管理へ（今までの goJob・ticket の app＝job） -->
+<button class="btn job allStaff" type="button" onclick="goJob()">
+  <span class="menuTitle">求職者管理</span>
+  <span class="menuDesc">求職者の登録・連絡・紹介・面接・派遣管理への引継ぎ</span>
 </button>
 
 <button class="btn blue haken" onclick="goHaken()">
@@ -576,7 +576,7 @@ const CAR_URL = "https://script.google.com/macros/s/AKfycbyx5POZjGEkEgLUZU5OSYEe
 const VIEWER_URL = "https://script.google.com/macros/s/AKfycbxvP86tyS2YsIwAO6YgZsUIXF9H7wx40q7D6BqNSf8R6UZYl6fkWTHa1WkFj-OskSUp5Q/exec?mode=viewer";
 const USE_URL = "https://script.google.com/macros/s/AKfycbw5rePZyJAkAuSRNLNMQTBRxqgFniXU5lCERw4wspsFvqCT30zP1oiEiuplKcg8HL9_yQ/exec";
 const SCHEDULE_URL = "https://script.google.com/macros/s/AKfycbxc3sXqt6yTM_OZugasDjbhDuv4qm_maJRJo7XkbM9uDFQf8YzVoUr2DhrbWxFJz-pg/exec";
-const JOB_URL = "https://script.google.com/macros/s/AKfycbwu3me6U1IZ5JJkNHqf4V14Ecj4fQtfz6NDOe05p0XwqmDyNIKB-UKCPSi1tULrY3Dl/exec";
+const JOB_URL = "https://script.google.com/macros/s/AKfycbzEgU5373fjcXts9vR1k-vhf6WxR9zJkVnY8zl2Ot8_M_CB-3A5uvQvG7zMX2dkrLIfRA/exec"; // r40（公開 2026-12-07）：求職者管理のウェブアプリ（版11）。前の求職者共有：AKfycbwu3me6…
 const RESUME_URL = "https://script.google.com/macros/s/AKfycbwDB-fz8gV5BvpLDZPms-Cus5X4dJ26clyLWkeHGRMA7KnMReTjNQOBBTROnSdtmYr5/exec";
 const SHATAKU_URL = "https://script.google.com/macros/s/AKfycbyDqMbSFYcGLtWFt7HNWEAq-AtT-AGxgZvTsymAwZfZhMQ2He3DWLdlUuoVID4diRSg4g/exec?page=property";
 const ADVANCE_URL = "https://script.google.com/macros/s/AKfycbzUwE6YWI9J7_kCGePkEn8VYLttgt0oGBVrjbBwImaTOLzk5g8XO7XFeZEi1nphJuqL/exec";
@@ -863,6 +863,11 @@ function applyMenuPermissions(){
         button.style.display = "block";
       });
 
+    });
+
+    // r40（公開・R2）：全社員に出すメニュー（求職者管理）。G列に関係なく表示
+    document.querySelectorAll(".btn.allStaff").forEach(function(button){
+      button.style.display = "block";
     });
 
   }
