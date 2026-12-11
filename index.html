@@ -192,6 +192,12 @@ body{
   background:#e4f8ee;
 }
 
+/* 給与控除管理（2026-12 追加）：G列の利用メニューに payroll がある人（ALL を含む）だけに出る */
+.payroll::before{
+  content:"🧾";
+  background:#eef4ff;
+}
+
 .blue::before{
   content:"📂";
   background:#fff4d9;
@@ -470,6 +476,12 @@ body{
   <span class="menuDesc">求職者の登録・連絡・紹介・面接・派遣管理への引継ぎ</span>
 </button>
 
+<!-- 給与控除管理（2026-12 追加）：前借・社宅の給与控除の一覧。開くとログインの引換番号で給与控除管理へ（ticket の app＝payroll）。表示は G列の payroll／ALL -->
+<button class="btn payroll" type="button" onclick="goPayroll()">
+  <span class="menuTitle">給与控除管理</span>
+  <span class="menuDesc">前借・社宅の給与控除の確認・集計・出力</span>
+</button>
+
 <button class="btn blue haken" onclick="goHaken()">
   <span class="menuTitle">派遣管理書類</span>
   <span class="menuDesc">派遣関連書類の管理</span>
@@ -577,6 +589,7 @@ const VIEWER_URL = "https://script.google.com/macros/s/AKfycbxvP86tyS2YsIwAO6YgZ
 const USE_URL = "https://script.google.com/macros/s/AKfycbw5rePZyJAkAuSRNLNMQTBRxqgFniXU5lCERw4wspsFvqCT30zP1oiEiuplKcg8HL9_yQ/exec";
 const SCHEDULE_URL = "https://script.google.com/macros/s/AKfycbxc3sXqt6yTM_OZugasDjbhDuv4qm_maJRJo7XkbM9uDFQf8YzVoUr2DhrbWxFJz-pg/exec";
 const JOB_URL = "https://script.google.com/macros/s/AKfycbzEgU5373fjcXts9vR1k-vhf6WxR9zJkVnY8zl2Ot8_M_CB-3A5uvQvG7zMX2dkrLIfRA/exec"; // r40（公開 2026-12-07）：求職者管理のウェブアプリ（版11）。前の求職者共有：AKfycbwu3me6…
+const PAYROLL_URL = "https://script.google.com/macros/s/AKfycbwrv1-e8RGcs58kvvAU5q8QEwGzdtgmjYrY1B0RtpEnPAXRnY42EcySx2mZGOqPp8489w/exec"; // 給与控除管理のウェブアプリの URL（本番 @1・2026-12-11 公開）
 const RESUME_URL = "https://script.google.com/macros/s/AKfycbwDB-fz8gV5BvpLDZPms-Cus5X4dJ26clyLWkeHGRMA7KnMReTjNQOBBTROnSdtmYr5/exec";
 const SHATAKU_URL = "https://script.google.com/macros/s/AKfycbyDqMbSFYcGLtWFt7HNWEAq-AtT-AGxgZvTsymAwZfZhMQ2He3DWLdlUuoVID4diRSg4g/exec?page=property";
 const ADVANCE_URL = "https://script.google.com/macros/s/AKfycbzUwE6YWI9J7_kCGePkEn8VYLttgt0oGBVrjbBwImaTOLzk5g8XO7XFeZEi1nphJuqL/exec";
@@ -796,6 +809,7 @@ function goCar(){ if(linkageNeedLogin_()) return; moveWithTicket(CAR_URL, "car")
 function goUse(){ if(linkageNeedLogin_()) return; moveWithTicket(USE_URL, "car_use"); }
 function goSchedule(){ move(SCHEDULE_URL, "schedule"); }
 function goJob(){ if(linkageNeedLogin_()) return; moveWithTicket(JOB_URL, "job"); }
+function goPayroll(){ if(linkageNeedLogin_()) return; if(/^__/.test(PAYROLL_URL)){ alert("給与控除管理はまだ準備中です。"); return; } moveWithTicket(PAYROLL_URL, "payroll"); } // 給与控除管理（2026-12 追加）
 function goResume(){ if(linkageNeedLogin_()) return; moveWithTicket(RESUME_URL, "haken"); }
 function goPropertyViewer(){ if(linkageNeedLogin_()) return; moveWithTicket(VIEWER_URL, "photo"); }
 function goAdvance(){ if(linkageNeedLogin_()) return; moveWithTicket(ADVANCE_URL, "advance"); }
