@@ -465,6 +465,11 @@ body{
   <span class="menuDesc">車両の使用状況管理</span>
 </button>
 
+<button class="btn use" onclick="goFuelCard()">
+  <span class="menuTitle">燃料・ETCカード管理</span>
+  <span class="menuDesc">カードの持出・返却・利用の記録</span>
+</button>
+
 <button class="btn schedule" onclick="goSchedule()">
   <span class="menuTitle">スケジュール</span>
   <span class="menuDesc">スケジュールの確認・管理</span>
@@ -747,7 +752,7 @@ function linkagePostTo_(url, fields){
   document.body.appendChild(f);
   f.submit();
 }
-async function moveWithTicket(url, app){
+async function moveWithTicket(url, app, extra){ // r49：extra＝画面を開くときに一緒に送る値（例：{ mode: 'card' }）
   if (linkageOpening) return;
   linkageOpening = true;
   try {
@@ -758,7 +763,7 @@ async function moveWithTicket(url, app){
       return LOGIN_URL + "?action=ticket&token=" + encodeURIComponent(loginToken) + "&app=" + encodeURIComponent(app || "") + "&bind=" + bind + "&t=" + Date.now();
     }, 15000, [1000]);
     if (result && result.success && result.ticket) {
-      linkagePostTo_(url, { ticket: result.ticket, proof: proof, linkage_nav: "1" });
+      linkagePostTo_(url, Object.assign({}, extra || {}, { ticket: result.ticket, proof: proof, linkage_nav: "1" }));
       return;
     }
     // ログインの有効時間切れ・利用停止など：ログインし直す
@@ -807,6 +812,7 @@ function goPropertyPhoto(){
 function goChat(){ if(linkageNeedLogin_()) return; moveWithTicket(CHAT_URL, "chat"); }
 function goCar(){ if(linkageNeedLogin_()) return; moveWithTicket(CAR_URL, "car"); } // r29l：3つのアプリを更新するまでは今までどおり
 function goUse(){ if(linkageNeedLogin_()) return; moveWithTicket(USE_URL, "car_use"); }
+function goFuelCard(){ if(linkageNeedLogin_()) return; moveWithTicket(USE_URL, "car_use", { mode: "card" }); } // r49：燃料・ETCカード管理（車両使用管理と同じアプリの別の画面）
 function goSchedule(){ move(SCHEDULE_URL, "schedule"); }
 function goJob(){ if(linkageNeedLogin_()) return; moveWithTicket(JOB_URL, "job"); }
 function goPayroll(){ if(linkageNeedLogin_()) return; if(/^__/.test(PAYROLL_URL)){ alert("給与控除管理はまだ準備中です。"); return; } moveWithTicket(PAYROLL_URL, "payroll"); } // 給与控除管理（2026-12 追加）
