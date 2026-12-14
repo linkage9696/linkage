@@ -181,7 +181,7 @@ body{
   content:"🚚";
   background:#e1faf8;
 }
-.use.fuelcard::before{ content:"⛽"; } /* r49：燃料・ETCカード管理のアイコンだけ（背景色は車両使用管理と同じ） */
+.fuelcard::before{ content:"⛽"; background:#e1faf8; } /* r49：燃料・ETCカード管理のアイコン（背景色は車両使用管理と同じ）。r51：G列 fuelcard の独立したボタン */
 
 .schedule::before{
   content:"🗓️";
@@ -466,7 +466,7 @@ body{
   <span class="menuDesc">車両の使用状況管理</span>
 </button>
 
-<button class="btn use fuelcard" onclick="goFuelCard()">
+<button class="btn fuelcard" onclick="goFuelCard()"><!-- r51：G列 fuelcard だけで表示（use とは別の権限） -->
   <span class="menuTitle">燃料・ETCカード管理</span>
   <span class="menuDesc">カードの持出・返却・利用の記録</span>
 </button>
