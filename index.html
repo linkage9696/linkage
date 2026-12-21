@@ -593,7 +593,7 @@ const CHAT_URL = "https://script.google.com/macros/s/AKfycbzY--b0L9LzJ7PCjO1POgA
 const CAR_URL = "https://script.google.com/macros/s/AKfycbyx5POZjGEkEgLUZU5OSYEeWvcIcrs1tOQj_K3Lfjwhr22S2TgcWP3VqQJvmgJI4L_fSg/exec";
 const VIEWER_URL = "https://script.google.com/macros/s/AKfycbxvP86tyS2YsIwAO6YgZsUIXF9H7wx40q7D6BqNSf8R6UZYl6fkWTHa1WkFj-OskSUp5Q/exec?mode=viewer";
 const USE_URL = "https://script.google.com/macros/s/AKfycbw5rePZyJAkAuSRNLNMQTBRxqgFniXU5lCERw4wspsFvqCT30zP1oiEiuplKcg8HL9_yQ/exec";
-const SCHEDULE_URL = "https://script.google.com/macros/s/AKfycbxc3sXqt6yTM_OZugasDjbhDuv4qm_maJRJo7XkbM9uDFQf8YzVoUr2DhrbWxFJz-pg/exec";
+const SCHEDULE_URL = "https://script.google.com/macros/s/AKfycbxx8EJmxVCt-KW7TY_YfDcRSbnwiHEXyFcaNZZyI9I8_CAwlMWcujynJnZjaZcoouJvgw/exec";
 const JOB_URL = "https://script.google.com/macros/s/AKfycbzEgU5373fjcXts9vR1k-vhf6WxR9zJkVnY8zl2Ot8_M_CB-3A5uvQvG7zMX2dkrLIfRA/exec"; // r40（公開 2026-12-07）：求職者管理のウェブアプリ（版11）。前の求職者共有：AKfycbwu3me6…
 const PAYROLL_URL = "https://script.google.com/macros/s/AKfycbwrv1-e8RGcs58kvvAU5q8QEwGzdtgmjYrY1B0RtpEnPAXRnY42EcySx2mZGOqPp8489w/exec"; // 給与控除管理のウェブアプリの URL（本番 @1・2026-12-11 公開）
 const RESUME_URL = "https://script.google.com/macros/s/AKfycbwDB-fz8gV5BvpLDZPms-Cus5X4dJ26clyLWkeHGRMA7KnMReTjNQOBBTROnSdtmYr5/exec";
@@ -814,7 +814,7 @@ function goChat(){ if(linkageNeedLogin_()) return; moveWithTicket(CHAT_URL, "cha
 function goCar(){ if(linkageNeedLogin_()) return; moveWithTicket(CAR_URL, "car"); } // r29l：3つのアプリを更新するまでは今までどおり
 function goUse(){ if(linkageNeedLogin_()) return; moveWithTicket(USE_URL, "car_use"); }
 function goFuelCard(){ if(linkageNeedLogin_()) return; moveWithTicket(USE_URL, "car_use", { mode: "card" }); } // r49：燃料・ETCカード管理（車両使用管理と同じアプリの別の画面）
-function goSchedule(){ move(SCHEDULE_URL, "schedule"); }
+function goSchedule(){ if(linkageNeedLogin_()) return; moveWithTicket(SCHEDULE_URL, "schedule"); } // F15（ローカル版）：ほかのボタンと同じ形
 function goJob(){ if(linkageNeedLogin_()) return; moveWithTicket(JOB_URL, "job"); }
 function goPayroll(){ if(linkageNeedLogin_()) return; if(/^__/.test(PAYROLL_URL)){ alert("給与控除管理はまだ準備中です。"); return; } moveWithTicket(PAYROLL_URL, "payroll"); } // 給与控除管理（2026-12 追加）
 function goResume(){ if(linkageNeedLogin_()) return; moveWithTicket(RESUME_URL, "haken"); }
