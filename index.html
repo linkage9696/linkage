@@ -187,6 +187,7 @@ body{
   content:"🗓️";
   background:#eeebff;
 }
+.kintai::before{ content:"📅"; background:#eef6ff; } /* 勤怠（年間出勤カレンダー・月間勤怠）：G列 kintai で表示 */
 
 .job::before{
   content:"👥";
@@ -476,6 +477,11 @@ body{
   <span class="menuDesc">スケジュールの確認・管理</span>
 </button>
 
+<button class="btn kintai" onclick="goKintai()"><!-- 勤怠：G列 kintai だけで表示 -->
+  <span class="menuTitle">勤怠</span>
+  <span class="menuDesc">年間出勤カレンダー・月間勤怠</span>
+</button>
+
 <!-- r40（公開）：求職者管理。全社員に表示（G列の job は見ない＝R3）。開くとログインの引換番号で求職者管理へ（今までの goJob・ticket の app＝job） -->
 <button class="btn job allStaff" type="button" onclick="goJob()">
   <span class="menuTitle">求職者管理</span>
@@ -594,6 +600,7 @@ const CAR_URL = "https://script.google.com/macros/s/AKfycbyx5POZjGEkEgLUZU5OSYEe
 const VIEWER_URL = "https://script.google.com/macros/s/AKfycbxvP86tyS2YsIwAO6YgZsUIXF9H7wx40q7D6BqNSf8R6UZYl6fkWTHa1WkFj-OskSUp5Q/exec?mode=viewer";
 const USE_URL = "https://script.google.com/macros/s/AKfycbw5rePZyJAkAuSRNLNMQTBRxqgFniXU5lCERw4wspsFvqCT30zP1oiEiuplKcg8HL9_yQ/exec";
 const SCHEDULE_URL = "https://script.google.com/macros/s/AKfycbxx8EJmxVCt-KW7TY_YfDcRSbnwiHEXyFcaNZZyI9I8_CAwlMWcujynJnZjaZcoouJvgw/exec";
+const KINTAI_URL = "https://script.google.com/macros/s/AKfycbypDjORbW2X841JmHp9SoDKEMz1wF7zN0UXsArOV5I-1dIcFri4AaILzP4XLtakuNw2/exec";
 const JOB_URL = "https://script.google.com/macros/s/AKfycbzEgU5373fjcXts9vR1k-vhf6WxR9zJkVnY8zl2Ot8_M_CB-3A5uvQvG7zMX2dkrLIfRA/exec"; // r40（公開 2026-12-07）：求職者管理のウェブアプリ（版11）。前の求職者共有：AKfycbwu3me6…
 const PAYROLL_URL = "https://script.google.com/macros/s/AKfycbwrv1-e8RGcs58kvvAU5q8QEwGzdtgmjYrY1B0RtpEnPAXRnY42EcySx2mZGOqPp8489w/exec"; // 給与控除管理のウェブアプリの URL（本番 @1・2026-12-11 公開）
 const RESUME_URL = "https://script.google.com/macros/s/AKfycbwDB-fz8gV5BvpLDZPms-Cus5X4dJ26clyLWkeHGRMA7KnMReTjNQOBBTROnSdtmYr5/exec";
@@ -815,6 +822,7 @@ function goCar(){ if(linkageNeedLogin_()) return; moveWithTicket(CAR_URL, "car")
 function goUse(){ if(linkageNeedLogin_()) return; moveWithTicket(USE_URL, "car_use"); }
 function goFuelCard(){ if(linkageNeedLogin_()) return; moveWithTicket(USE_URL, "car_use", { mode: "card" }); } // r49：燃料・ETCカード管理（車両使用管理と同じアプリの別の画面）
 function goSchedule(){ if(linkageNeedLogin_()) return; moveWithTicket(SCHEDULE_URL, "schedule"); } // F15（ローカル版）：ほかのボタンと同じ形
+function goKintai(){ if(linkageNeedLogin_()) return; moveWithTicket(KINTAI_URL, "kintai"); }
 function goJob(){ if(linkageNeedLogin_()) return; moveWithTicket(JOB_URL, "job"); }
 function goPayroll(){ if(linkageNeedLogin_()) return; if(/^__/.test(PAYROLL_URL)){ alert("給与控除管理はまだ準備中です。"); return; } moveWithTicket(PAYROLL_URL, "payroll"); } // 給与控除管理（2026-12 追加）
 function goResume(){ if(linkageNeedLogin_()) return; moveWithTicket(RESUME_URL, "haken"); }
